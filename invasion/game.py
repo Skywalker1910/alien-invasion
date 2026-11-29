@@ -36,12 +36,12 @@ import math
 import random
 from dataclasses import dataclass, replace
 
-from . import ai, weapons
+from . import __version__, ai, weapons
 from .config import Config
 from .entities import Boss, Enemy, EnemyShot, Hardpoint, Pickup, Ship, Shockwave, Shot, Slot
 from .levels import Spawn, build_wave, level_spec
 
-GAME_VERSION = "3.2.0"
+GAME_VERSION = __version__
 
 TITLE = "title"
 PLAYING = "playing"
