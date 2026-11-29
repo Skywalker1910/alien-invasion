@@ -77,6 +77,16 @@ class Publication:
     def can_retry(self):
         return self.status == ERROR and self.retryable
 
+    def edit(self, name, country):
+        """The player edited their inputs after an error: the next request is
+        a new submission, even if the error was not retryable (for example a
+        rejected name). Ignored while pending or once saved."""
+        if self.status != ERROR:
+            return
+        self.name, self.country = name, country
+        self.status = None
+        self.retryable = False
+
     def request(self):
         """The score_submit event to send, or None if one is already pending
         or the score is saved. Calling this is the only way to publish."""
