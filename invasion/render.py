@@ -16,8 +16,8 @@ from .game import GAME_OVER, PLAYING, TITLE
 from .levels import THEMES
 from .countries import flag_path
 from .menu import BOARD, ENTRY, HELP, HELP_PAGES, MAIN, PAUSE, PUBLISH
+from .paths import ASSET_DIR
 
-ASSET_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
 
 TEXT = (232, 236, 255)
 DIM = (140, 150, 190)

@@ -1,0 +1,135 @@
+# Builds the downloadable game and publishes it as a GitHub Release.
+#
+#   git tag v3.2.0 && git push origin v3.2.0     -> Release "Alien Invasion 3.2.0"
+#
+# The tag must match invasion.__version__. Each release carries:
+#   * standalone executables for Windows, macOS and Linux (no Python needed),
+#     built with PyInstaller on each OS (tools/build_exe.py);
+#   * a wheel and sdist, so `pip install <wheel url>` gives the
+#     `alien-invasion` command.
+# Every build is smoke-tested headless (autoplay) before anything is published.
+# Running it by hand (Actions tab) builds and tests everything and keeps the
+# files as workflow artifacts, without creating a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SDL_VIDEODRIVER: dummy
+  SDL_AUDIODRIVER: dummy
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Tag matches the game version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(python -c "import invasion; print(invasion.__version__)")
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match invasion.__version__ ($version)"
+            exit 1
+          fi
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt "pytest>=8"
+      - name: Run tests
+        run: python -m pytest -q
+
+  python-package:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install build
+          python -m build --outdir dist
+      - name: Smoke-test the installed command
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install dist/*.whl
+          cd /tmp
+          ALIEN_INVASION_SAVE_DIR=/tmp/save /tmp/venv/bin/alien-invasion --autoplay --frames 300
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-package
+          path: dist/*
+          if-no-files-found: error
+
+  executables:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        # ubuntu-22.04: an older glibc, so the Linux build runs on more distros.
+        # macos-latest builds for Apple silicon.
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Build the executable
+        run: python tools/build_exe.py
+      - name: Smoke-test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive -Path (Get-Item dist/*.zip) -DestinationPath smoke
+          $env:ALIEN_INVASION_SAVE_DIR = "$env:RUNNER_TEMP\save"
+          $p = Start-Process -FilePath smoke\AlienInvasion.exe -ArgumentList '--autoplay','--frames','300' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "AlienInvasion.exe exited with $($p.ExitCode)" }
+      - name: Smoke-test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ditto -x -k dist/*.zip smoke
+          ALIEN_INVASION_SAVE_DIR="$RUNNER_TEMP/save" smoke/AlienInvasion.app/Contents/MacOS/AlienInvasion --autoplay --frames 300
+      - name: Smoke-test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir smoke && tar xzf dist/*.tar.gz -C smoke
+          ALIEN_INVASION_SAVE_DIR="$RUNNER_TEMP/save" smoke/AlienInvasion --autoplay --frames 300
+      - uses: actions/upload-artifact@v4
+        with:
+          name: executable-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [python-package, executables]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sed "s/{{VERSION}}/$version/g; s#{{REPO}}#$GITHUB_REPOSITORY#g" .github/release-notes.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "Alien Invasion $version" --notes-file notes.md --generate-notes --verify-tag

@@ -1,7 +1,9 @@
 """Local save data: the leaderboard and a few settings.
 
 One small interface, three backends:
-  * SQLiteStore        desktop: a SQLite database in save/alien_invasion.db
+  * SQLiteStore        desktop: a SQLite database, alien_invasion.db in
+                       paths.save_dir() (save/ in a source checkout,
+                       the per-user data folder when installed)
   * LocalStorageStore  browser (Pygbag): JSON in the page's localStorage,
                        because files written in the browser don't persist
   * MemoryStore        tests, or a fallback if the others fail
@@ -16,9 +18,9 @@ import re
 import time
 
 from .bridge import IS_BROWSER
+from .paths import save_dir
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(ROOT, "save", "alien_invasion.db")
+DB_NAME = "alien_invasion.db"
 STORAGE_KEY = "alien_invasion.v1"
 NAME_MAX = 20
 KEEP = 200                       # entries kept per store
@@ -106,8 +108,9 @@ class SQLiteStore:
 
     kind = "sqlite"
 
-    def __init__(self, path=DB_PATH):
+    def __init__(self, path=None):
         import sqlite3  # imported here: the browser build may not ship it
+        path = path or os.path.join(save_dir(), DB_NAME)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         self.db = sqlite3.connect(path)
         self.db.executescript("""

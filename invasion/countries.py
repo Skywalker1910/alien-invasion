@@ -6,8 +6,9 @@ next to the bundled flag images.
 import json
 import os
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PATH = os.path.join(ROOT, "assets", "flags", "countries.json")
+from .paths import ASSET_DIR
+
+PATH = os.path.join(ASSET_DIR, "flags", "countries.json")
 
 
 def load_countries():
@@ -19,4 +20,4 @@ def load_countries():
 
 
 def flag_path(code):
-    return os.path.join(ROOT, "assets", "flags", f"{code}.png")
+    return os.path.join(ASSET_DIR, "flags", f"{code}.png")

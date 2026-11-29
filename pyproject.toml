@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alien-invasion"
+dynamic = ["version"]
+description = "A Pygame arcade shooter: waves, bosses, collectible weapons and a local leaderboard."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["pygame-ce>=2.4"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Games/Entertainment :: Arcade",
+    "Operating System :: OS Independent",
+]
+
+[project.urls]
+Source = "https://github.com/Skywalker1910/alien-invasion"
+
+[project.scripts]
+alien-invasion = "invasion.__main__:run"
+
+[tool.setuptools]
+# assets/ stays at the repo root (the Pygbag web build expects it there);
+# in the wheel it ships inside the package as invasion/assets/.
+packages = ["invasion", "invasion.assets", "invasion.assets.flags", "invasion.assets.images"]
+package-dir = { "invasion" = "invasion", "invasion.assets" = "assets" }
+
+[tool.setuptools.package-data]
+"invasion.assets.flags" = ["*.png", "*.json"]
+"invasion.assets.images" = ["*.png"]
+
+[tool.setuptools.dynamic]
+version = { attr = "invasion.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
