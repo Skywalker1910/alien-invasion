@@ -202,6 +202,20 @@ def test_non_retryable_error_offers_no_retry_but_edit_keeps_inputs():
     assert app.menu.screen == ENTRY and app.menu.form.name == "NovaPilot" and app.menu.form.country == "in"
 
 
+def test_edit_after_a_non_retryable_error_resubmits_the_new_name():
+    app, bridge, pub = published_app()
+    ack(app, run_id=pub.run_id, status="error", message="Choose a different gaming name.", retryable=False)
+    app.act("edit")
+    fill_form(app, name="StarPilot")
+    press(app, pygame.K_RETURN)                    # "Save & publish"
+    events = submits(bridge)
+    assert len(events) == 2
+    assert events[1] == {"type": "score_submit", "run_id": pub.run_id, "name": "StarPilot",
+                         "country": "in", "publish": True}
+    assert app.publication is pub and pub.status == SENDING
+    assert len(app.store.top(10)) == 1             # still one local entry for the run
+
+
 def test_stale_and_unrelated_acknowledgements_are_ignored():
     app, _, pub = published_app()
     ack(app, run_id="999-9", status="saved", message="Another run", name="Other", country="us")

@@ -7,7 +7,7 @@ time only drains while the beam is firing.
 """
 import math
 
-from .entities import Shot
+from .entities import Hardpoint, Shot
 
 
 def damage_mult(game):
@@ -137,10 +137,11 @@ def update_laser(game, dt):
             if rect.bottom > best_bottom:
                 best, best_bottom = target, rect.bottom
     blocker = game.boss_hull_rect()
-    if blocker and blocker.left <= ship.x <= blocker.right and blocker.bottom > best_bottom:
-        # The beam is stopped by the armored hull unless a weapon is in the way.
-        if best is None:
-            best_bottom = blocker.bottom
+    if blocker and blocker.left <= ship.x <= blocker.right and blocker.bottom > best_bottom \
+            and not isinstance(best, Hardpoint):
+        # The beam is stopped by the armored hull unless a weapon is in the way:
+        # nothing behind the hull can be hit through it.
+        best, best_bottom = None, blocker.bottom
     ship.laser_top = best_bottom
     if best is not None:
         game.damage_target(best, spec.damage * damage_mult(game) * dt)

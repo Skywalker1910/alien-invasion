@@ -135,8 +135,8 @@ class App:
             form.field = "country"
             return
         if self.publication and self.publication.run_id == game.run_id:
-            # Edited after an error: same run, new inputs, same request rules.
-            self.publication.name, self.publication.country = name, country
+            # Edited after an error: same run, new inputs, new request.
+            self.publication.edit(name, country)
         else:
             self._save_locally(form)
             self.publication = Publication(game.run_id, name, country, game.score)

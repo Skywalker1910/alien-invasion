@@ -444,6 +444,26 @@ def test_boss_hull_deflects_and_only_active_weapons_take_damage():
     assert stage1[0].hp < hp
 
 
+def test_laser_is_stopped_by_the_boss_hull():
+    game = boss_game()
+    boss = game.boss
+    boss.spec.speed = 0
+    gap_x = boss.x + 110                      # under the hull, no weapon in this column
+    hull = game.boss_hull_rect()
+    rock = add_enemy(game, "asteroid", x=gap_x, y=hull.centery, hp=100)
+    rock.state = "test"                       # keep it parked behind the hull
+    game.ship.x = gap_x
+    give(game, "laser")
+    run(game, 0.5, FIRE)
+    assert rock.hp == 100
+    assert game.ship.laser_top == hull.bottom
+    stage1 = [p for p in boss.parts if p.stage == 1][0]
+    game.ship.x = stage1.x                    # a weapon in the way still takes the beam
+    hp = stage1.hp
+    run(game, 0.5, FIRE)
+    assert stage1.hp < hp
+
+
 @pytest.mark.parametrize("level", [3, 6, 10])
 def test_bosses_fight_in_three_stages_then_the_level_moves_on(level):
     game = boss_game(level)
